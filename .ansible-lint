@@ -1,0 +1,4 @@
+---
+skip_list:
+  # The variables are prefixed workflow_dispatch_, not with the role's Galaxy name.
+  - var-naming[no-role-prefix]

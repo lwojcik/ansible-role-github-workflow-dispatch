@@ -1,0 +1,46 @@
+#!/bin/sh
+# Managed by Ansible. Rebuilds {{ workflow_dispatch_cron_file }} from
+# {{ workflow_dispatch_schedule_url or workflow_dispatch_schedule_file }}. A failed fetch or an invalid or empty schedule
+# keeps the crontab as it was and mails. Prints "updated" when the file changed, "unchanged" otherwise.
+{% include 'report.sh.j2' %}
+
+fail() {
+    printf '%s\n' "$1" | report_fail dispatch dispatch-sync "Can't update the workflow schedule" authpriv.err
+    exit 1
+}
+body=$(mktemp) || exit 1
+lines=$(mktemp) || exit 1
+cron=$(mktemp) || exit 1
+trap 'rm -f "$body" "$lines" "$cron"' EXIT
+{% if workflow_dispatch_schedule_url %}
+err=$(curl --silent --show-error --fail --max-time 30 --output "$body" '{{ workflow_dispatch_schedule_url }}' 2>&1) \
+    || fail "Could not fetch {{ workflow_dispatch_schedule_url }}: $err"
+{% else %}
+err=$(cp {{ workflow_dispatch_schedule_file }} "$body" 2>&1) || fail "Could not read the schedule: $err"
+{% endif %}
+err=$(jq -r '
+    def cron_ok: test("^[0-9*/,-]+( [0-9*/,A-Za-z-]+){4}$");
+    def workflow_ok: test("^[A-Za-z0-9][A-Za-z0-9._-]*\\.ya?ml$");
+    def zone_ok: test("^[A-Za-z0-9_+/-]+$");
+    [.calendars[] | select((.cron | length) > 0) | . as $c | .cron[] | {zone: $c.timezone, cron: ., workflow: $c.workflow}] as $jobs
+    | if ($jobs | length) == 0 then error("no workflow has a schedule")
+      elif ($jobs | all(.[]; (.cron | cron_ok) and (.workflow | workflow_ok) and (.zone | zone_ok))) | not
+      then error("an entry has an invalid cron expression, workflow file or time zone")
+      else $jobs | group_by(.zone)[] | ("CRON_TZ=" + .[0].zone), (.[] | "\(.cron) root /usr/local/sbin/workflow-dispatch \(.workflow) >/dev/null 2>&1")
+      end' "$body" 2>&1 >"$lines") || fail "The schedule at {{ workflow_dispatch_schedule_url or workflow_dispatch_schedule_file }} is not usable: $err"
+{
+    echo "# Managed by Ansible, rebuilt from {{ workflow_dispatch_schedule_url or workflow_dispatch_schedule_file }} by workflow-dispatch-sync."
+    echo "SHELL=/bin/sh"
+    echo "PATH=/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
+    cat "$lines"
+} >"$cron"
+if cmp -s "$cron" {{ workflow_dispatch_cron_file }}; then
+    report_ok dispatch dispatch-sync "workflow schedule is up to date"
+    echo unchanged
+    exit 0
+fi
+install -m 0644 -o root -g root "$cron" {{ workflow_dispatch_cron_file | dirname }}/.workflow-dispatch.new \
+    && mv {{ workflow_dispatch_cron_file | dirname }}/.workflow-dispatch.new {{ workflow_dispatch_cron_file }} \
+    || fail "Could not write {{ workflow_dispatch_cron_file }}."
+report_ok dispatch dispatch-sync "workflow schedule updated: $(grep -c ' root ' {{ workflow_dispatch_cron_file }}) job(s)"
+echo updated

@@ -1,0 +1,6 @@
+# Managed by Ansible
+[Unit]
+Description=Rebuild the workflow dispatch crontab from the schedule
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/workflow-dispatch-sync

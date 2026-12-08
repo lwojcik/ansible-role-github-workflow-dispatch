@@ -1,0 +1,19 @@
+---
+- name: Converge
+  hosts: all
+  tasks:
+    - name: Update the package lists
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Set up the dispatch with a schedule from the inventory
+      ansible.builtin.include_role:
+        name: lwojcik.github_workflow_dispatch
+      vars:
+        workflow_dispatch_repo: example/repo
+        workflow_dispatch_token: not-a-real-token
+        workflow_dispatch_schedule:
+          - workflow: nightly.yml
+            cron: ["13 4 * * 1-5"]
+            timezone: Europe/Warsaw

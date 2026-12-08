@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: github_workflow_dispatch
+  namespace: lwojcik
+  author: Łukasz Wójcik
+  description: Start GitHub Actions workflows on time from your server's cron.
+  license: MIT
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+  galaxy_tags: [github, actions, cron, scheduler, debian]
+dependencies: []

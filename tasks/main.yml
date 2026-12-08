@@ -1,0 +1,107 @@
+---
+# Starts the workflows of one repo from cron. workflow-dispatch-sync builds
+# /etc/cron.d/workflow-dispatch from the schedule, daily and once at the end of the role, so a
+# published schedule can change without running Ansible again.
+- name: Read the distribution
+  ansible.builtin.setup:
+    gather_subset: [min]
+
+- name: Check that this is a Debian system
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Debian'
+    fail_msg: This role supports Debian only.
+    quiet: true
+
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - workflow_dispatch_repo is match('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
+      - (workflow_dispatch_schedule | length > 0) != (workflow_dispatch_schedule_url | length > 0)
+      - workflow_dispatch_schedule_url | length == 0 or workflow_dispatch_schedule_url is match('^https://[^\s\x27"]+$')
+      - workflow_dispatch_ref is match('^[A-Za-z0-9_./-]+$')
+      - workflow_dispatch_token | length > 0
+      - workflow_dispatch_attempts | int >= 1
+    fail_msg: >-
+      Set workflow_dispatch_repo (owner/repo), workflow_dispatch_token, and exactly one of
+      workflow_dispatch_schedule and workflow_dispatch_schedule_url (an https address).
+      workflow_dispatch_ref must be a branch name and workflow_dispatch_attempts at least 1.
+    quiet: true
+
+- name: Check that outgoing HTTPS is allowed
+  ansible.builtin.assert:
+    that: 443 in (firewall_allowed_egress_tcp_ports | default([443]) | map('int') | list)
+    fail_msg: >-
+      firewall_restrict_egress is on and port 443 is not in firewall_allowed_egress_tcp_ports;
+      dispatching needs outgoing HTTPS to api.github.com (and to the schedule URL, if set).
+    quiet: true
+  when: firewall_restrict_egress | default(false) | bool
+
+- name: Install what dispatching needs
+  ansible.builtin.apt:
+    name: [cron, curl, jq]
+    state: present
+
+- name: Store the GitHub token
+  ansible.builtin.copy:
+    content: |
+      header = "Authorization: Bearer {{ workflow_dispatch_token }}"
+      header = "Accept: application/vnd.github+json"
+      header = "X-GitHub-Api-Version: 2022-11-28"
+    dest: "{{ workflow_dispatch_token_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Write the schedule from the inventory
+  ansible.builtin.copy:
+    content: "{{ {'calendars': workflow_dispatch_schedule} | to_nice_json }}\n"
+    dest: "{{ workflow_dispatch_schedule_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: workflow_dispatch_schedule | length > 0
+
+- name: Remove the schedule file when the schedule comes from a URL
+  ansible.builtin.file:
+    path: "{{ workflow_dispatch_schedule_file }}"
+    state: absent
+  when: workflow_dispatch_schedule | length == 0
+
+- name: Install the dispatch and sync scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0700"
+  loop: [workflow-dispatch, workflow-dispatch-sync]
+
+- name: Install the timer units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [workflow-dispatch-sync.service, workflow-dispatch-sync.timer]
+  register: workflow_dispatch_units
+
+- name: Rebuild the crontab from the schedule regularly
+  ansible.builtin.systemd_service:
+    name: workflow-dispatch-sync.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ workflow_dispatch_units is changed }}"
+
+- name: Make sure cron is running
+  ansible.builtin.systemd_service:
+    name: cron
+    enabled: true
+    state: started
+
+- name: Build the crontab from the schedule now
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/workflow-dispatch-sync]
+  register: workflow_dispatch_sync
+  changed_when: "'updated' in workflow_dispatch_sync.stdout"

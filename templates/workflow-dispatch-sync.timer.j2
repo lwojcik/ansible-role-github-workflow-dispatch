@@ -1,0 +1,9 @@
+# Managed by Ansible
+[Unit]
+Description=Rebuild the workflow dispatch crontab from the schedule
+[Timer]
+OnCalendar={{ workflow_dispatch_sync_calendar }}
+RandomizedDelaySec=10m
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+---
+# Renders the workflow_dispatch scripts into out_dir, for test_dispatch.sh.
+- name: Render the scripts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../../defaults/main.yml
+  vars:
+    workflow_dispatch_cron_file: "{{ out_dir }}/crontab"
+    workflow_dispatch_token_file: "{{ out_dir }}/token"
+    workflow_dispatch_schedule_file: "{{ out_dir }}/schedule.json"
+  tasks:
+    # The templates under test are outside this folder.
+    - name: Render # noqa: no-relative-paths
+      ansible.builtin.template:
+        src: ../../templates/{{ item }}.j2
+        dest: "{{ out_dir }}/{{ item }}{{ suffix | default('') }}"
+        mode: "0755"
+      loop: [workflow-dispatch, workflow-dispatch-sync]

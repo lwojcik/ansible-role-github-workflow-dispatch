@@ -1,0 +1,35 @@
+#!/bin/sh
+# Managed by Ansible. Starts one workflow of {{ workflow_dispatch_repo }} on {{ workflow_dispatch_ref }}.
+# Usage: workflow-dispatch <workflow-file>
+# Mails once when it gives up. The token is in a curl config file, never on a command line.
+{% include 'report.sh.j2' %}
+
+wf=${1:-}
+case $wf in
+    '' | .* | *[!A-Za-z0-9._-]*)
+        echo "Usage: workflow-dispatch <workflow-file>" >&2
+        exit 2
+        ;;
+esac
+url="https://api.github.com/repos/{{ workflow_dispatch_repo }}/actions/workflows/$wf/dispatches"
+body=$(mktemp) || exit 1
+trap 'rm -f "$body"' EXIT
+attempt=1
+delay=10
+while :; do
+    code=$(curl --silent --show-error --max-time 30 --config {{ workflow_dispatch_token_file }} \
+        --request POST --header 'Content-Type: application/json' --data '{"ref":"{{ workflow_dispatch_ref }}"}' \
+        --output "$body" --write-out '%{http_code}' "$url" 2>&1) && [ "$code" = 204 ] && break
+    detail="$code $(head -c 300 "$body" 2>/dev/null)"
+    retry=true
+    case $code in 401 | 403 | 404 | 422) retry=false ;; esac
+    if [ "$retry" = false ] || [ "$attempt" -ge {{ workflow_dispatch_attempts }} ]; then
+        printf 'Could not start %s of {{ workflow_dispatch_repo }} after %s attempt(s): %s\n' "$wf" "$attempt" "$detail" \
+            | report_fail dispatch "dispatch-$wf" "Workflow $wf was not started" authpriv.err
+        exit 1
+    fi
+    sleep "$delay"
+    delay=$((delay * 3))
+    attempt=$((attempt + 1))
+done
+report_ok dispatch "dispatch-$wf" "started $wf"

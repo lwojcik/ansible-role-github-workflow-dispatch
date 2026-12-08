@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Start GitHub Actions workflows from cron, following a schedule.
+    options:
+      workflow_dispatch_repo:
+        type: str
+        description: Repo (owner/repo) whose workflows are dispatched.
+        default: ''
+      workflow_dispatch_schedule:
+        type: list
+        elements: dict
+        description: Workflows and their cron schedules. Set this or workflow_dispatch_schedule_url.
+        default: []
+        options:
+          workflow:
+            type: str
+            description: Workflow file name, e.g. nightly.yml.
+            required: true
+          cron:
+            type: list
+            elements: str
+            description: Five-field cron expressions.
+            required: true
+          timezone:
+            type: str
+            description: Time zone the cron expressions are read in.
+            required: true
+      workflow_dispatch_schedule_url:
+        type: str
+        description: HTTPS address of a JSON document with the same list under "calendars".
+        default: ''
+      workflow_dispatch_token:
+        type: str
+        description: Fine-grained token for the repo with only Actions read and write.
+        default: ''
+      workflow_dispatch_ref:
+        type: str
+        description: Branch the workflows run on.
+        default: main
+      workflow_dispatch_attempts:
+        type: int
+        description: Attempts per dispatch, with growing sleeps between them.
+        default: 4
+      workflow_dispatch_sync_calendar:
+        type: str
+        description: systemd OnCalendar value for rebuilding the crontab from the schedule.
+        default: '*-*-* 03:00:00'

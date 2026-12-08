@@ -1,0 +1,6 @@
+---
+# Internal.
+workflow_dispatch_token_file: /etc/workflow-dispatch.curl
+workflow_dispatch_cron_file: /etc/cron.d/workflow-dispatch
+# Where workflow_dispatch_schedule is kept for the sync script.
+workflow_dispatch_schedule_file: /etc/workflow-dispatch.schedule.json

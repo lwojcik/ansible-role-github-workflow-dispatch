@@ -1,0 +1,40 @@
+---
+- name: Verify
+  hosts: all
+  tasks:
+    - name: Read the crontab
+      ansible.builtin.slurp:
+        src: /etc/cron.d/workflow-dispatch
+      register: crontab
+
+    - name: Assert that the schedule reached the crontab
+      ansible.builtin.assert:
+        that:
+          - "'CRON_TZ=Europe/Warsaw' in text"
+          - "'13 4 * * 1-5 root /usr/local/sbin/workflow-dispatch nightly.yml' in text"
+      vars:
+        text: "{{ crontab.content | b64decode }}"
+
+    - name: Look at the token file
+      ansible.builtin.stat:
+        path: /etc/workflow-dispatch.curl
+      register: token
+
+    - name: Assert that only root can read the token
+      ansible.builtin.assert:
+        that:
+          - token.stat.pw_name == 'root'
+          - token.stat.mode == '0600'
+
+    - name: Read the state of the timer and cron
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+      loop: [workflow-dispatch-sync.timer, cron.service]
+      register: units
+
+    - name: Assert that both are active
+      ansible.builtin.assert:
+        that: item.status.ActiveState == 'active'
+      loop: "{{ units.results }}"
+      loop_control:
+        label: "{{ item.item }}"

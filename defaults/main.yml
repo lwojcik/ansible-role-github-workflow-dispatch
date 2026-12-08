@@ -1,0 +1,33 @@
+---
+# Starts GitHub Actions workflows on a schedule from this server's cron, because GitHub's own
+# `schedule` trigger starts runs hours late. Needs the repo, the token and a schedule: either
+# workflow_dispatch_schedule or workflow_dispatch_schedule_url.
+
+# Repo (owner/repo) whose workflows are dispatched.
+workflow_dispatch_repo: ""
+
+# The schedule, as a list. cron takes five-field expressions, read in the given time zone:
+#   - workflow: nightly.yml
+#     cron: ["13 4 * * 1-5"]
+#     timezone: Europe/Warsaw
+workflow_dispatch_schedule: []
+
+# Or the address of a JSON document holding the same list under "calendars", fetched again on every
+# sync: {"calendars": [{"workflow": "nightly.yml", "cron": ["13 4 * * 1-5"], "timezone": "UTC"}]}
+# Set one of the two. Entries with an empty cron list are not scheduled. A document that is missing,
+# invalid or has no scheduled workflow never replaces the crontab built from the last good one.
+workflow_dispatch_schedule_url: ""
+
+# Fine-grained token for the repo with only "Actions: Read and write". Kept in a curl config file
+# only root can read.
+workflow_dispatch_token: ""
+
+# Branch the workflows run on.
+workflow_dispatch_ref: main
+
+# Attempts per dispatch, with sleeps of 10 s, 30 s, 90 s ... between them. A refusal that a retry can't
+# fix (401, 403, 404, 422) fails at once.
+workflow_dispatch_attempts: 4
+
+# How often the crontab is rebuilt from the schedule (systemd OnCalendar).
+workflow_dispatch_sync_calendar: "*-*-* 03:00:00"
