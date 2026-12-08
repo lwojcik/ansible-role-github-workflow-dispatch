@@ -1,5 +1,7 @@
 # lwojcik.github_workflow_dispatch
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/V1dwBRtheV4cbV1fcyMadH/2kmp8EaMtfeDbmMYyoQmmJ/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/V1dwBRtheV4cbV1fcyMadH/2kmp8EaMtfeDbmMYyoQmmJ/tree/main)
+
 Starts the workflows of one repo from the server's cron, through GitHub's `workflow_dispatch` API. The workflows need `on: workflow_dispatch`. It does not need a self-hosted runner.
 
 ## Why
