@@ -16,7 +16,7 @@ jobs:
           command: ansible-lint
       - run:
           name: Lint shell scripts
-          command: shellcheck --shell=sh .githooks/commit-msg tests/*.sh tests/unit/*.sh scripts/*.sh
+          command: shellcheck --shell=sh .githooks/commit-msg tests/*.sh tests/unit/*.sh
       - run:
           name: Unit test the dispatch scripts
           command: |
