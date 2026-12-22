@@ -27,15 +27,6 @@
       workflow_dispatch_ref must be a branch name and workflow_dispatch_attempts at least 1.
     quiet: true
 
-- name: Check that outgoing HTTPS is allowed
-  ansible.builtin.assert:
-    that: 443 in (firewall_allowed_egress_tcp_ports | default([443]) | map('int') | list)
-    fail_msg: >-
-      firewall_restrict_egress is on and port 443 is not in firewall_allowed_egress_tcp_ports;
-      dispatching needs outgoing HTTPS to api.github.com (and to the schedule URL, if set).
-    quiet: true
-  when: firewall_restrict_egress | default(false) | bool
-
 - name: Install what dispatching needs
   ansible.builtin.apt:
     name: [cron, curl, jq]
