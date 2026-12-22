@@ -19,7 +19,7 @@ In `requirements.yml`:
 ```yaml
 roles:
   - name: lwojcik.github_workflow_dispatch
-    version: v0.1.1
+    version: v0.1.2
 ```
 
 Then `ansible-galaxy install -r requirements.yml`.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+### Fixes
+
+- Drop the outgoing HTTPS check that read old firewall variables (#6)
+
 ## 0.1.1
 
 ### Documentation
